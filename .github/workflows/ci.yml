@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the scripts
+        run: for script in *.sh; do bash -n "$script"; done
+
+      - name: Test the gesture engine
+        run: bash test.sh
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          bash bundle.sh "$RUNNER_TEMP/EdgeSlide.app" arm64 x86_64
+          plutil -lint "$RUNNER_TEMP/EdgeSlide.app/Contents/Info.plist"
+          lipo -info "$RUNNER_TEMP/EdgeSlide.app/Contents/MacOS/EdgeSlide"

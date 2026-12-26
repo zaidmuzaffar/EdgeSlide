@@ -1,0 +1,80 @@
+name: Release
+
+# A tag such as v2.6 builds the DMG and publishes it.
+# "Run workflow" on the Actions page only builds it, as a rehearsal.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          VERSION="v$(bash version.sh)"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the app says $VERSION. Change it in bundle.sh."
+            exit 1
+          fi
+
+      - name: Test the gesture engine
+        run: bash test.sh
+
+      - name: Make the DMG
+        run: |
+          bash make-dmg.sh
+          shasum -a 256 EdgeSlide.dmg | tee EdgeSlide.dmg.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EdgeSlide
+          path: |
+            EdgeSlide.dmg
+            EdgeSlide.dmg.sha256
+          if-no-files-found: error
+
+      - name: Check that the DMG opens
+        run: |
+          hdiutil verify EdgeSlide.dmg
+          MOUNT="$RUNNER_TEMP/dmg"
+          hdiutil attach EdgeSlide.dmg -readonly -nobrowse -mountpoint "$MOUNT"
+          codesign --verify --strict "$MOUNT/EdgeSlide.app"
+          hdiutil detach "$MOUNT" -force
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # only this job may change releases
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: EdgeSlide
+
+      - name: Publish the release
+        run: |
+          cat > notes.md <<'NOTES'
+          Download **EdgeSlide.dmg**, open it, and drag EdgeSlide into Applications.
+
+          macOS blocks it the first time: click **Done**, then use **System Settings › Privacy & Security › Open Anyway**. Requires macOS 13 or later.
+          NOTES
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" EdgeSlide.dmg EdgeSlide.dmg.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" EdgeSlide.dmg EdgeSlide.dmg.sha256 \
+              --verify-tag --title "EdgeSlide $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          fi

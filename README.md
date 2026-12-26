@@ -2,6 +2,10 @@
 
 # EdgeSlide
 
+[![CI](https://github.com/zaidmuzaffar/EdgeSlide/actions/workflows/ci.yml/badge.svg)](https://github.com/zaidmuzaffar/EdgeSlide/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/zaidmuzaffar/EdgeSlide)](https://github.com/zaidmuzaffar/EdgeSlide/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Hold **⌥ Option** and your MacBook's trackpad becomes a media remote. A colourful copy of the trackpad appears on screen and follows your finger. Slide the sides for brightness and volume, swipe the top to skip, or touch a button and lift.
 
 **[Download the latest version](https://github.com/zaidmuzaffar/EdgeSlide/releases/latest)** · macOS 13 or later · Free and open source
@@ -49,6 +53,7 @@ You need Xcode or its command line tools (`xcode-select --install`).
 ```bash
 git clone https://github.com/zaidmuzaffar/EdgeSlide.git
 cd EdgeSlide
+bash test.sh       # checks the gesture rules
 bash install.sh    # builds and installs to ~/Applications
 bash make-dmg.sh   # makes EdgeSlide.dmg to share
 ```
@@ -61,6 +66,15 @@ bash make-dmg.sh   # makes EdgeSlide.dmg to share
 | `HUD.swift` | The on-screen panel |
 | `Settings.swift` | Settings window and layout editor |
 | `App.swift` | Connects everything |
+
+## How it is tested and released
+
+[GitHub Actions](https://github.com/zaidmuzaffar/EdgeSlide/actions) does this on a clean Mac:
+
+- **Every push:** checks the gesture and layout rules, then builds the app for Apple Silicon and Intel.
+- **Every version tag:** checks that the tag matches the app version, runs the tests, builds the DMG, verifies it, and publishes it with its SHA-256 checksum.
+
+To release a new version, change the version in `bundle.sh`, commit, and push a tag such as `v2.6`.
 
 ## License
 

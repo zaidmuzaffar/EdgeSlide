@@ -30,9 +30,11 @@ hdiutil create -quiet -srcfolder "$WORK/dmg" -volname "$NAME" -fs HFS+ -format U
 MOUNT="$(hdiutil attach "$WORK/rw.dmg" -readwrite -noverify -noautoopen | awk -F'\t' '/\/Volumes\// {print $NF; exit}')"
 DISK="$(basename "$MOUNT")"
 
-# Arrange the window. macOS may ask whether Terminal may control Finder. The
-# file works without it too, only without the picture and instructions.
-if ! osascript >/dev/null <<APPLESCRIPT
+# Arrange the window. macOS may ask whether Terminal may control Finder. Where
+# there is no Finder to ask, as on GitHub, use the arrangement saved earlier.
+if [ -n "${CI:-}" ]; then
+  cp Resources/dmg-window-layout "$MOUNT/.DS_Store"
+elif ! osascript >/dev/null <<APPLESCRIPT
 tell application "Finder"
   tell disk "$DISK"
     open
@@ -54,7 +56,7 @@ tell application "Finder"
 end tell
 APPLESCRIPT
 then
-  echo "Note: the window could not be arranged, so the file has no picture inside."
+  cp Resources/dmg-window-layout "$MOUNT/.DS_Store"
 fi
 
 sync
@@ -64,4 +66,4 @@ rm -f "$OUT"
 hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -o "$OUT"
 
 echo "Done: $OUT"
-open -R "$OUT"
+[ -n "${CI:-}" ] || open -R "$OUT"
